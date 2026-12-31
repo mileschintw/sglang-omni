@@ -218,7 +218,7 @@ func undoTargets(dir, resolved string, steps []harness.Step, files []foldersnap.
 			continue
 		}
 		switch step.Tool {
-		case "bash", "apply_patch":
+		case "bash", "pwsh", "apply_patch":
 			return files
 		case "write", "edit":
 			var arg struct {

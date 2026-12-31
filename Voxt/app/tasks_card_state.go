@@ -348,7 +348,7 @@ func addTaskProgress(translator *i18n.Translator, task *taskViewState, in taskSt
 		}
 		previous, last = step, i+1
 		var text string
-		if step.Tool == "bash" {
+		if step.RunsCommand() {
 			if d := oneLine(stepArgs(step).Description); d != "" {
 				text = d
 			} else {

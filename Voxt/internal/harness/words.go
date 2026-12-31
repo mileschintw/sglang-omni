@@ -27,10 +27,14 @@ func standing(cfg Config) string {
 	}
 	commands := "Start a service that has to stay up with nohup and &. "
 	if windowsDesktop(cfg.Command) {
-		commands = "Only read, write and edit documents inside the task folder. No shell, browser or desktop access is available. "
-		permission = "If you need another file, ask the user to put it in the task folder. "
+		commands = "Commands run in PowerShell in the task folder, which they see as a drive of its own. Use relative paths everywhere, also in your answer. " +
+			"Commands can use the network but open none of the user's other files. Only other commands can reach a server that one starts, so never give the user a localhost link. " +
+			"Instead of git clone, which fails here, use git init, git fetch with the address, and git checkout FETCH_HEAD. " +
+			"No browser or desktop access is available. "
+		permission = "If you need another file, ask the user to put it in the task folder. " +
+			"To run the user's own tool from bin, .local\\bin, .cargo\\bin or go\\bin in their home folder, make its full path and simple arguments the whole command. The app asks the user. "
 		if cfg.BackupDir != "" {
-			backup = "The app saves earlier versions before write and edit. If backup fails, stop. "
+			backup = "Change files with write or edit. The app backs them up first, so make no copies. If a backup fails, stop. "
 		}
 	}
 	return "You run a task for a user of Voxt, who often speaks the request. The final answer shows on a small card and can be pasted into what they are writing. " +

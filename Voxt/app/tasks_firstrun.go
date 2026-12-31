@@ -61,7 +61,7 @@ func (a *app) fixTask(id, action string) {
 		a.provDlg.taskKeyOnly = true
 	case taskFixTold:
 		a.updateSettings(func(s *settings.Settings) {
-			s.Features.TaskTold, s.Features.TaskToldSGLive, s.Features.TaskToldDocuments = true, a.tasks.sglive, a.documentTasks
+			s.Features.TaskTold, s.Features.TaskToldSGLive, s.Features.TaskToldCommands = true, a.tasks.sglive, a.documentTasks
 		})
 	case taskFixFolder:
 		a.tasks.problem = nil

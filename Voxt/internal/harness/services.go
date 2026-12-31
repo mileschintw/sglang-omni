@@ -230,7 +230,7 @@ func (p *process) stopMatching(by time.Time, owned map[int]bool, selectTree func
 	}
 }
 
-// bash is announced just before it starts. Sample once if the command
+// A command is announced just before it starts. Sample once if the command
 // is still running, while we can trace its shell back to dsh.
 func (s *Session) observeCommand(id string) {
 	p := s.p

@@ -177,6 +177,9 @@ type Step struct {
 	Account   string `json:"-"` // the host whose sign-in it uses, once Voxt has seen what it does
 }
 
+// RunsCommand reports whether the step is a command line, in the shell of the system.
+func (s Step) RunsCommand() bool { return s.Tool == "bash" || s.Tool == "pwsh" }
+
 // NeedsReview guards both automatic continuation and the Resume button.
 // A click can take effect before its reply arrives. Older checkpoints
 // without action metadata cannot prove that a screen step was passive.

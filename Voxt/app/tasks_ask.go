@@ -185,7 +185,7 @@ func buildTaskAsk(translator *i18n.Translator, ask harness.Ask, in taskStateInpu
 			view.Where = translator.T("Outside the task folder, in your home folder") // "~" alone says nothing to most
 		}
 		view.describeFile(translator, step, args)
-	case step.Tool == "bash" && strings.TrimSpace(args.Command) != "":
+	case step.RunsCommand() && strings.TrimSpace(args.Command) != "":
 		view.Sentence = commandPurpose(translator, strings.Trim(args.Command, " "))
 		if d := oneLine(args.Description); d != "" {
 			view.Impact = translator.T("The task says its goal is “%s”.", requestLabel(d))

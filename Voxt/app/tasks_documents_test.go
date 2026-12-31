@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sgl-project/sglang-omni/Voxt/internal/foldersnap"
 	"github.com/sgl-project/sglang-omni/Voxt/internal/harness"
 	"github.com/sgl-project/sglang-omni/Voxt/internal/i18n"
 	"github.com/sgl-project/sglang-omni/Voxt/internal/settings"
@@ -68,7 +69,7 @@ func TestDocumentTaskController(t *testing.T) {
 	}
 	a.fixTask("", taskFixTold)
 	a.recheckTaskTold()
-	if !a.prefs.Features.TaskTold || !a.prefs.Features.TaskToldDocuments {
+	if !a.prefs.Features.TaskTold || !a.prefs.Features.TaskToldCommands {
 		t.Error("folder consent lost")
 	}
 	if a.tasksPageModel(time.Now()).PermissionHint {
@@ -78,5 +79,21 @@ func TestDocumentTaskController(t *testing.T) {
 	a.recheckTaskTold()
 	if a.prefs.Features.TaskTold {
 		t.Error("folder consent granted desktop access")
+	}
+}
+
+// A command in PowerShell is a command like any other.
+func TestWindowsCommandWords(t *testing.T) {
+	tr := i18n.NewTranslator("en")
+	step := harness.Step{Tool: "pwsh", Detail: "dir", Input: `{"command":"dir","description":"List the files"}`, Done: true}
+	if got := taskStepWords(tr, step, "", ""); got != "Running a command: List the files" {
+		t.Errorf("step: %q", got)
+	}
+	if got := taskStepText(tr, step, "", ""); got != "Runs dir" {
+		t.Errorf("step detail: %q", got)
+	}
+	files := []foldersnap.Undo{{}, {}}
+	if got := undoTargets("", "", []harness.Step{step}, files); len(got) != len(files) {
+		t.Errorf("undo offers %d of the %d files that a command can have changed", len(got), len(files))
 	}
 }

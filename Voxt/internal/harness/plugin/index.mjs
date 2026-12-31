@@ -309,6 +309,8 @@ export function promptHistory(step = 256 * 1024) {
   return { begin, project };
 }
 
+const shell = name => name === 'bash' || name === 'pwsh';
+
 function compactReads(messages, current, replace, step) {
   const calls = new Map(), reads = [];
   for (const [index, message] of messages.entries()) {
@@ -327,7 +329,7 @@ function compactReads(messages, current, replace, step) {
         message.content[0]?.type !== 'text' || typeof message.content[0].text !== 'string') continue;
     const { text } = message.content[0];
     if (index >= current && text.length < 512) continue;
-    if (call.name === 'bash' && index < current) {
+    if (shell(call.name) && index < current) {
       reads.push({ index, text, kind: 'command output' });
       continue;
     }
@@ -449,12 +451,12 @@ export function guardUsage(ctx) {
   return reset;
 }
 
-export function apply(ctx, { socket: path, home, computer, browserLabels }) {
+export function apply(ctx, { socket: path, home, computer, browserLabels, voxt, drive }) {
   const windows = process.platform === 'win32';
   let token;
   if (windows) {
     const auth = JSON.parse(readFileSync(new URL('./pipe.json', import.meta.url), 'utf8'));
-    if (!auth.Token || auth.Path !== path || computer) throw Error('Invalid Windows task configuration');
+    if (!auth.Token || auth.Path !== path || computer || !voxt) throw Error('Invalid Windows task configuration');
     token = auth.Token;
   }
   const resetUsage = guardUsage(ctx);
@@ -504,7 +506,8 @@ export function apply(ctx, { socket: path, home, computer, browserLabels }) {
   });
   const cwd = process.cwd();
   if (windows) {
-    protectWindows(ctx, JSON.parse(readFileSync(new URL('./private.json', import.meta.url), 'utf8')), cwd);
+    const list = fileURLToPath(new URL('./private.json', import.meta.url));
+    protectWindows(ctx, JSON.parse(readFileSync(list, 'utf8')), cwd, { voxt, list, drive });
   } else if (process.platform === 'darwin') {
     protect(ctx, JSON.parse(readFileSync(new URL('./private.json', import.meta.url), 'utf8')), cwd, dirname(fileURLToPath(import.meta.url)));
   }
@@ -533,12 +536,12 @@ export function apply(ctx, { socket: path, home, computer, browserLabels }) {
   // Without the app's own backups, keep the originals in the task folder.
   if (home) recover(home);
   const kept = originals(cwd, home);
-  const changes = ({ name }) => /^(?:bash|write|edit|apply_patch|document_\w+)$/.test(name);
+  const changes = ({ name }) => /^(?:bash|pwsh|write|edit|apply_patch|document_\w+)$/.test(name);
   let active = 0;
   ctx.on('tools/pre-execute', async (exec, next) => {
     if (versions || !changes(exec)) return next();
     if (kept.failed) return { kind: 'deny', reason: `The app could not put the original of ${kept.failed} in .trash. Change nothing more and tell the user.` };
-    if (exec.name === 'bash' || exec.name.startsWith('document_')) {
+    if (shell(exec.name) || exec.name.startsWith('document_')) {
       const missing = kept.folder();
       const id = exec.agent?.id;
       if (missing && told.get(id) !== 'read') {

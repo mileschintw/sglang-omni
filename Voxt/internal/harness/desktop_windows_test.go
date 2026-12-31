@@ -54,7 +54,7 @@ func TestWindowsTaskBoundaries(t *testing.T) {
 			t.Error("unexpected environment inheritance")
 		}
 	}
-	dir, _, err := pluginDir(cfg)
+	dir, _, err := pluginDir(cfg, "")
 	if err != nil {
 		t.Fatal(err)
 	}

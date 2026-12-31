@@ -442,7 +442,7 @@
   "Draft an itinerary for three days in Beijing and save it as a text file": "帮我写一份北京三日游的行程，存成文本文件",
   "Create a meeting agenda template and save it as agenda.md": "写一个会议议程模板，保存为 agenda.md",
   "Make a weekly checklist and save it as a CSV file": "做一份每周任务清单，保存为 CSV 文件",
-  "Vocode reads and changes documents in the task folder without asking. Your requests, selections and the files it reads go to the selected model.\nPut only files you want to share in that folder. This Windows version cannot run commands or control apps.": "Vocode 可以直接读写任务文件夹中的文档。你的请求、选中的文字和它读取的文件内容会发给所选模型。\n请只把愿意分享的文件放在这个文件夹中。此 Windows 版本的文档任务无法运行命令或控制应用。",
+  "Vocode reads and changes files in the task folder and runs commands there without asking. Your requests, selections and what it reads go to the selected model.\nCommands can use the network but cannot open your other files. Put only files you want to share in that folder. This Windows version cannot control apps.": "Vocode 可以直接读写任务文件夹中的文件，并在其中运行命令，无需询问。你的请求、选中的文字和它读取的内容会发给所选模型。\n命令可以使用网络，但打不开你的其他文件。请只把愿意分享的文件放在这个文件夹中。此 Windows 版本无法控制应用。",
   "Voxt could not verify its private DeepSeek Harness. Check the task runtime folder.": "Voxt 无法验证专用的 DeepSeek Harness。请检查任务运行时文件夹。",
   "Install DeepSeek Harness %s for Voxt only (%d MB) to work with documents on Windows.": "为 Voxt 单独安装 DeepSeek Harness %s（%d MB），即可在 Windows 上处理文档"
 }

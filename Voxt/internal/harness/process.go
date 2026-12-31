@@ -149,7 +149,14 @@ func startProcess(ctx context.Context, cfg Config, handle func(incoming), ended 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	dir, patch, err := pluginDir(cfg)
+	drive, closeDrive := openDrive(cfg.Dir)
+	started := false
+	defer func() {
+		if !started {
+			closeDrive()
+		}
+	}()
+	dir, patch, err := pluginDir(cfg, drive)
 	if err != nil {
 		_ = os.RemoveAll(dir)
 		return nil, err
@@ -186,6 +193,7 @@ func startProcess(ctx context.Context, cfg Config, handle func(incoming), ended 
 		_ = os.RemoveAll(dir)
 		return nil, fmt.Errorf("isolate task: %w", err)
 	}
+	started = true
 	var pipes sync.WaitGroup
 	pipes.Go(func() {
 		if err := p.read(stdout, handle); err != nil {
@@ -207,6 +215,7 @@ func startProcess(ctx context.Context, cfg Config, handle func(incoming), ended 
 		if p.job != nil {
 			p.job.close()
 		}
+		closeDrive()
 		_ = os.RemoveAll(dir)
 		close(p.exited)
 		ended()
@@ -216,7 +225,7 @@ func startProcess(ctx context.Context, cfg Config, handle func(incoming), ended 
 
 // pluginDir makes a folder only this user reads, with the plugin and the
 // patch that loads it. Its path is short: a socket's holds 104 bytes.
-func pluginDir(cfg Config) (dir, patch string, err error) {
+func pluginDir(cfg Config, drive string) (dir, patch string, err error) {
 	if (cfg.BaseURL == "") != (cfg.Model == "") {
 		return "", "", errors.New("incomplete task model")
 	}
@@ -272,6 +281,13 @@ func pluginDir(cfg Config) (dir, patch string, err error) {
 		}
 	}
 	yml := "- insert:\n    - id: voxt-host\n      name: " + scalar(filepath.Join(dir, "index.mjs")) + "\n      config: {socket: " + scalar(socket) + ", home: " + string(originals) + "}\n"
+	if runtime.GOOS == "windows" {
+		voxt, err := os.Executable()
+		if err != nil {
+			return dir, patch, err
+		}
+		yml = strings.TrimSuffix(yml, "}\n") + ", voxt: " + scalar(voxt) + ", drive: " + scalar(drive) + "}\n"
+	}
 	if command, desktop := desktopInvocation(cfg.Command); cfg.Computer && desktop {
 		labels, err := json.Marshal(cfg.BrowserLabels)
 		if err != nil {

@@ -31,7 +31,7 @@ func (a *app) tasksBusy() bool {
 // other one of DeepSeek Harness and SGLive.
 // shortcut: one agreement is kept, so going back asks again; keep two if people switch often.
 func (a *app) recheckTaskTold() {
-	if f := a.prefs.Features; f.TaskTold && (f.TaskToldSGLive != a.tasks.sglive || f.TaskToldDocuments != a.documentTasks) {
+	if f := a.prefs.Features; f.TaskTold && (f.TaskToldSGLive != a.tasks.sglive || f.TaskToldCommands != a.documentTasks) {
 		a.updateSettings(func(s *settings.Settings) { s.Features.TaskTold = false })
 	}
 }
@@ -57,7 +57,7 @@ func (a *app) tasksSettingsModel() settingsTasksViewState {
 		state.Documents = true
 		state.Computer, state.RememberMail, state.Chrome = false, false, false
 		state.Permission, state.Permissions = "", nil
-		state.PermissionNote = translator.T("Only files in the task folder are available. Commands, browsers and app control are off.")
+		state.PermissionNote = translator.T("Files and commands stay in the task folder. Browsers and app control are off.")
 	}
 	if state.Computer {
 		setup := a.computerSetup

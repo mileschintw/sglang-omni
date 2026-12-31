@@ -56,3 +56,5 @@ func safeVersionHome(_ string, info fs.FileInfo) bool {
 func safeVersionDir(_ *os.Root, _ string, info fs.FileInfo) bool {
 	return info.Mode().Perm()&0077 == 0
 }
+
+func openDrive(string) (string, func()) { return "", func() {} }

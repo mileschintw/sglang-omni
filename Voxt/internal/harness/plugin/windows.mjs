@@ -1,10 +1,12 @@
-// Until a Windows command sandbox can enforce the same private paths as
-// the SDK, expose document operations only, even for resumed sessions.
+// Expose document operations and commands only, even for resumed sessions.
+// DeepSeek's own Windows sandbox limits what a command writes, not what it
+// reads, so commands start through Voxt (internal/taskcommand) instead.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { lstatSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { win32 as path } from 'node:path';
 
-export const windowsTools = Object.freeze(['read', 'write', 'edit', 'ask_user_question']);
+export const windowsTools = Object.freeze(['read', 'write', 'edit', 'pwsh', 'job_output', 'job_list', 'job_kill', 'ask_user_question']);
 const refused = 'Use an ordinary document inside the task folder. Do not use another tool.';
 const key = name => path.normalize(name).normalize().toLowerCase().replace(/\\+$/, '') + '\\';
 const local = name => typeof name === 'string' && /^[a-z]:\\/i.test(name) &&
@@ -46,13 +48,59 @@ export function workspacePolicy(cwd, roots, real = realpathSync.native, stat = l
   return verify;
 }
 
-export function protectWindows(ctx, roots, cwd) {
+const toolDir = /^(?:bin|\.local\\bin|\.cargo\\bin|go\\bin)$/i;
+
+// A direct call of one of the user's own tools, with simple arguments. As on
+// a Mac, only that file can qualify, not its folder or what a link leads to.
+export function ownTool(command, home, real = realpathSync.native, stat = lstatSync) {
+  const match = typeof command === 'string' && /^(?:& *(["'])([^"'`$]+)\1|([^\s"'`$&|;]+))((?: +[\w./\\+=:@-]+)*)$/.exec(command);
+  const file = match && (match[2] ?? match[3]);
+  if (!file || !local(file) || !/\.exe$/i.test(file) || !toolDir.test(path.relative(home, path.dirname(file)))) return;
+  try {
+    const info = stat(file, { bigint: true });
+    if (key(real(file)) !== key(file) || !info.isFile() || info.nlink !== 1n) return;
+    return { argv: [file, ...match[4].split(' ').filter(Boolean)], version: [info.dev, info.ino, info.mtimeNs, info.size].join(':') };
+  } catch { return; }
+}
+
+// The SDK's sandboxed command is its program, its runner, and the runner's
+// arguments. Anything else has no sandbox, such as a command the model asked
+// to run without one: it never runs.
+export function commandArgv(argv, { voxt, list, drive }, tool) {
+  const command = argv.indexOf('--');
+  if (!/[\\/]runner\.js$/.test(argv[1] ?? '') || argv[2] !== '--workspace' || command < 0) throw Error('Commands run only inside the task sandbox.');
+  if (!drive) throw Error('No drive letter is free for the task folder. Tell the user.');
+  return [voxt, 'task-command', '--private', list, '--drive', drive, ...argv.slice(2, command + 1), ...tool ?? argv.slice(command + 1)];
+}
+
+export function protectWindows(ctx, roots, cwd, voxt, home = realpathSync.native(homedir())) {
   const check = workspacePolicy(cwd, roots);
   const active = new AsyncLocalStorage();
+  const grants = new WeakMap();
   const fs = ctx.fs;
-  ctx.on('tools/pre-execute', async (exec, next) => {
+  ctx.on('tools/pre-execute', async function (exec, next) {
     if (!windowsTools.includes(exec.name)) return { kind: 'deny', reason: refused };
-    if (exec.name !== 'ask_user_question') {
+    // The SDK would ask the user about a command without the sandbox, which never runs here.
+    if (exec.name === 'pwsh' && exec.arguments.sandbox_permissions === 'danger-full-access') {
+      return { kind: 'deny', reason: 'Commands work only inside the task folder. If you need another file, ask the user to put it there.' };
+    }
+    const tool = exec.name === 'pwsh' && ownTool(exec.arguments.command, home);
+    if (tool) {
+      const { agent, signal, callId } = exec;
+      if (!agent || exec.parent || agent.session.header.parentSession || !callId) return { kind: 'deny', reason: 'Run this tool in the main task.' };
+      const gate = await next();
+      if (gate.kind !== 'allow') return gate;
+      const stopped = new Promise(resolve => signal.addEventListener('abort', () => resolve('cancelled'), { once: true }));
+      if (signal.aborted) return { kind: 'cancel' };
+      const answer = await Promise.race([stopped, ctx.waterfall(this, 'approval/request', {
+        agent, signal, callId, toolName: exec.name, reason: 'voxt-home-tool',
+      }, () => Promise.resolve('unavailable'))]);
+      if (signal.aborted) return { kind: 'cancel' };
+      if (answer !== 'allowed-once') return { kind: 'deny', reason: 'Access declined. Stop.' };
+      grants.set(exec.token, { command: exec.arguments.command, version: tool.version });
+      return gate;
+    }
+    if (['read', 'write', 'edit'].includes(exec.name)) {
       try {
         const file = exec.arguments.file_path;
         const write = exec.name !== 'read';
@@ -67,7 +115,9 @@ export function protectWindows(ctx, roots, cwd) {
   }, { prepend: true });
   ctx.on('tools/execute', (exec, next) => {
     if (!windowsTools.includes(exec.name)) throw Error(refused);
-    return active.run(true, next);
+    const grant = grants.get(exec.token);
+    grants.delete(exec.token);
+    return active.run({ grant }, next);
   }, { prepend: true });
   const reads = ['readText', 'readBytes', 'readByteRange', 'streamText', 'listDir', 'stat'];
   const writes = ['writeText', 'writeBytes', 'editText', 'patchText', 'deleteFile', 'moveFile'];
@@ -86,7 +136,12 @@ export function protectWindows(ctx, roots, cwd) {
     if (active.getStore()) check(path.resolve(options?.cwd ?? cwd, file));
     return lstat(file, options, ...args);
   };
-  for (const name of ['spawn', 'spawnTerminal']) {
-    ctx.subprocess[name] = () => { throw Error('Commands are unavailable for Windows document tasks.'); };
-  }
+  const spawn = ctx.subprocess.spawn.bind(ctx.subprocess);
+  ctx.subprocess.spawn = (options, ...args) => {
+    const grant = active.getStore()?.grant;
+    const tool = grant && ownTool(grant.command, home);
+    if (grant && tool?.version !== grant.version) throw Error('The tool changed after it was approved.');
+    return spawn({ ...options, argv: commandArgv(options.argv, voxt, tool?.argv) }, ...args);
+  };
+  ctx.subprocess.spawnTerminal = () => { throw Error('Terminals are unavailable for Windows tasks.'); };
 }

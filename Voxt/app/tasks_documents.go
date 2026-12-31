@@ -19,7 +19,7 @@ func documentExamples(translator *i18n.Translator) []taskExample {
 }
 
 func documentTaskNotice(translator *i18n.Translator) string {
-	return translator.T("Vocode reads and changes documents in the task folder without asking. Your requests, selections and the files it reads go to the selected model.\nPut only files you want to share in that folder. This Windows version cannot run commands or control apps.")
+	return translator.T("Vocode reads and changes files in the task folder and runs commands there without asking. Your requests, selections and what it reads go to the selected model.\nCommands can use the network but cannot open your other files. Put only files you want to share in that folder. This Windows version cannot control apps.")
 }
 
 func documentSetupBlock(translator *i18n.Translator, setup taskSetup) taskFixViewState {

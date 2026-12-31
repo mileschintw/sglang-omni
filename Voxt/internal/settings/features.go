@@ -63,7 +63,7 @@ type Features struct {
 	TaskToldSGLive bool `json:"taskToldSGLive,omitempty"`
 	// Acknowledgement for the folder-only Windows provider never grants
 	// access to a Mac desktop or screen gateway after settings import.
-	TaskToldDocuments bool `json:"taskToldDocuments,omitempty"`
+	TaskToldCommands bool `json:"taskToldCommands,omitempty"`
 	// Sessions switch the session (#4005): the first three go to session
 	// 1, 2 and 3 when it exists (empty keys, the default: off), the
 	// fourth to the next session in the list, around. Rewrite, Translate
